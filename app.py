@@ -46,11 +46,23 @@ class PropertySearchApp:
             f"\nEjemplo de metadata estructurada:\n{list(structured_metadata[0].keys())}"
         )
 
-        # Generar embeddings SOLO del texto descriptivo
+        # ============================================================================
+        # NUEVO: Generar embeddings HÍBRIDOS (semántico + numérico)
+        # ============================================================================
         embeddings_manager = EmbeddingsManager()
-        embeddings = embeddings_manager.generate_embeddings_batch(
-            descriptive_texts, use_large_model=True
+        embeddings = embeddings_manager.generate_hybrid_embeddings_batch(
+            descriptive_texts,
+            structured_metadata,  # ← Ahora pasamos también la metadata
+            use_large_model=True,
         )
+
+        # ============================================================================
+        # CÓDIGO ANTERIOR: Embeddings solo semánticos (comentado)
+        # ============================================================================
+        # embeddings_manager = EmbeddingsManager()
+        # embeddings = embeddings_manager.generate_embeddings_batch(
+        #     descriptive_texts, use_large_model=True
+        # )
 
         # Guardar en bbdd
         db_manager = DatabaseManager()

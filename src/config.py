@@ -16,6 +16,6 @@ class Config:
     
     # App
     MAX_RESULTS = 10
-    DEFAULT_RESULTS = 3
+    DEFAULT_RESULTS = 5
 
     
