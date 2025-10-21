@@ -27,8 +27,13 @@ def display_result(result: dict, index: int):
     print(f"   Score Total:     {result['score']:.4f}")
     print(f"   Score Semántico: {result['semantic_score']:.4f}")
     print(f"   Score Relevancia: {result['relevance_score']:.4f}")
-    print(f"   Score Geográfico: {result['geo_score']:.4f}")
-    print(f"   Distancia:       {result['distance']:.4f}")
+    print(f"   Score Ubicación: {result.get('location_score', 0):.4f}")
+    print(f"   Score Geográfico (POIs): {result['geo_score']:.4f}")
+    print(f"   Distancia vectorial: {result['distance']:.4f}")
+
+    # Distancia geográfica real si está disponible
+    if 'distance_km' in result:
+        print(f"   Distancia real:  {result['distance_km']:.1f} km")
 
     # Información básica
     print(f"\n🏠 PROPIEDAD:")
@@ -201,19 +206,22 @@ def interactive_search(collection, search_engine):
                 input("\nPresiona Enter para continuar...")
 
 
-def predefined_search(collection, search_engine, query, n_results, geo_weight):
+def predefined_search(collection, search_engine, query, n_results, geo_weight, max_distance=None):
     """Búsqueda con query predefinida."""
     print("\n" + "="*80)
     print(f"BÚSQUEDA: '{query}'")
     print(f"Peso geográfico: {geo_weight}")
     print(f"Resultados solicitados: {n_results}")
+    if max_distance:
+        print(f"Distancia máxima: {max_distance} km")
     print("="*80)
 
     results = search_engine.search_with_geo_ranking(
         collection=collection,
         query=query,
         n_results=n_results,
-        geo_weight=geo_weight
+        geo_weight=geo_weight,
+        max_distance_km=max_distance
     )
 
     if not results:
@@ -271,6 +279,12 @@ def main():
         help='Peso del score geográfico 0-1 (default: 0.3)'
     )
     parser.add_argument(
+        '--max-distance',
+        type=float,
+        default=50,
+        help='Distancia máxima en km (default: 50, None para sin filtro)'
+    )
+    parser.add_argument(
         '--examples',
         action='store_true',
         help='Ejecutar búsquedas de ejemplo'
@@ -309,7 +323,8 @@ def main():
             search_engine,
             args.query,
             args.n_results,
-            args.geo_weight
+            args.geo_weight,
+            args.max_distance
         )
     else:
         # Modo interactivo

@@ -5,8 +5,8 @@ Implementa búsqueda con filtros y ranking geográfico.
 
 import json
 import numpy as np
-from typing import List, Dict, Optional, Tuple
-from chromadb import Collection
+from typing import List, Dict, Optional, Tuple, Any
+import math
 
 from src.geo_embeddings import GeoEmbeddingsGenerator
 
@@ -28,6 +28,10 @@ class GeoSearchEngine:
         """
         self.embeddings_manager = embeddings_manager
         self.geo_generator = geo_embeddings_generator or GeoEmbeddingsGenerator(embeddings_manager)
+
+        # Importar GeoEnricher para geocodificar lugares en queries
+        from src.geo_enrichment import GeoEnricher
+        self.geo_enricher = GeoEnricher()
 
         # Mapeo de términos para mejora de queries
         self.query_mapping = {
@@ -51,6 +55,93 @@ class GeoSearchEngine:
             'leisure': ['parque', 'gimnasio', 'piscina', 'deportivo'],
             'culture': ['cine', 'teatro', 'museo', 'cultural']
         }
+
+    def calculate_haversine_distance(
+        self,
+        lat1: float, lon1: float,
+        lat2: float, lon2: float
+    ) -> float:
+        """
+        Calcula la distancia haversine entre dos puntos geográficos.
+
+        Args:
+            lat1, lon1: Coordenadas del primer punto
+            lat2, lon2: Coordenadas del segundo punto
+
+        Returns:
+            Distancia en kilómetros
+        """
+        # Radio de la Tierra en km
+        R = 6371.0
+
+        # Convertir grados a radianes
+        lat1_rad = math.radians(lat1)
+        lon1_rad = math.radians(lon1)
+        lat2_rad = math.radians(lat2)
+        lon2_rad = math.radians(lon2)
+
+        # Diferencias
+        dlat = lat2_rad - lat1_rad
+        dlon = lon2_rad - lon1_rad
+
+        # Fórmula haversine
+        a = math.sin(dlat / 2)**2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(dlon / 2)**2
+        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+        distance = R * c
+        return distance
+
+    def calculate_location_score(
+        self,
+        query_coords: Optional[Tuple[float, float]],
+        property_lat: Optional[float],
+        property_lon: Optional[float]
+    ) -> float:
+        """
+        Calcula score basado en distancia geográfica entre query y propiedad.
+
+        Args:
+            query_coords: Coordenadas extraídas de la query (lat, lon)
+            property_lat: Latitud de la propiedad
+            property_lon: Longitud de la propiedad
+
+        Returns:
+            Score entre 0 y 1 (1 = muy cerca, 0 = muy lejos)
+        """
+        if not query_coords or not property_lat or not property_lon:
+            return 0.0
+
+        try:
+            # Convertir a float si son strings
+            prop_lat = float(property_lat) if not isinstance(property_lat, float) else property_lat
+            prop_lon = float(property_lon) if not isinstance(property_lon, float) else property_lon
+
+            # Validar que no sean NaN
+            if math.isnan(prop_lat) or math.isnan(prop_lon):
+                return 0.0
+
+            query_lat, query_lon = query_coords
+
+            # Calcular distancia en km
+            distance_km = self.calculate_haversine_distance(
+                query_lat, query_lon,
+                prop_lat, prop_lon
+            )
+
+            # Convertir distancia a score:
+            # - Menos de 1 km: score 1.0
+            # - Más de 50 km: score 0.0
+            # - Entre 1 y 50 km: decaimiento exponencial
+            if distance_km < 1:
+                return 1.0
+            elif distance_km > 50:
+                return 0.0
+            else:
+                # Decaimiento exponencial suave
+                return math.exp(-distance_km / 15)
+
+        except (ValueError, TypeError):
+            return 0.0
 
     def enhance_query(self, query: str) -> str:
         """
@@ -97,6 +188,212 @@ class GeoSearchEngine:
         final_score = semantic_score * 0.8 + critical_bonus
 
         return min(1.0, max(0, final_score))
+
+    def extract_location_from_query(self, query: str) -> Optional[Tuple[float, float]]:
+        """
+        Extrae y geocodifica nombres de lugares mencionados en la query.
+
+        Args:
+            query: Query del usuario
+
+        Returns:
+            Tupla (lat, lon) si se encuentra una ubicación, None en caso contrario
+        """
+        # Ciudades españolas principales
+        spanish_cities = {
+            'madrid': 'Madrid, España',
+            'barcelona': 'Barcelona, España',
+            'sevilla': 'Sevilla, España',
+            'valencia': 'Valencia, España',
+            'zaragoza': 'Zaragoza, España',
+            'málaga': 'Málaga, España',
+            'murcia': 'Murcia, España',
+            'bilbao': 'Bilbao, España',
+            'alicante': 'Alicante, España',
+            'córdoba': 'Córdoba, España',
+        }
+
+        # Barrios conocidos de Madrid
+        madrid_districts = {
+            'la latina': 'La Latina, Madrid, España',
+            'chueca': 'Chueca, Madrid, España',
+            'malasaña': 'Malasaña, Madrid, España',
+            'salamanca': 'Salamanca, Madrid, España',
+            'chamberí': 'Chamberí, Madrid, España',
+            'retiro': 'Retiro, Madrid, España',
+            'sol': 'Sol, Madrid, España',
+            'chamberi': 'Chamberí, Madrid, España',
+        }
+
+        query_lower = query.lower()
+
+        # Intentar encontrar barrio primero (más específico)
+        for district, full_address in madrid_districts.items():
+            if district in query_lower:
+                coords = self.geo_enricher.geocode_address(full_address)
+                if coords:
+                    print(f"📍 Ubicación detectada: {district.title()} → {coords}")
+                    return coords
+
+        # Si no hay barrio, intentar ciudad
+        for city, full_address in spanish_cities.items():
+            if city in query_lower:
+                coords = self.geo_enricher.geocode_address(full_address)
+                if coords:
+                    print(f"📍 Ubicación detectada: {city.title()} → {coords}")
+                    return coords
+
+        return None
+
+    def extract_numerical_features_from_query(self, query: str) -> Dict[str, Optional[int]]:
+        """
+        Extrae características numéricas de la query del usuario.
+
+        Args:
+            query: Query del usuario
+
+        Returns:
+            Diccionario con características detectadas
+        """
+        import re
+
+        query_lower = query.lower()
+        features = {
+            'rooms': None,
+            'bathrooms': None,
+            'min_area': None,
+            'max_area': None,
+            'min_price': None,
+            'max_price': None
+        }
+
+        # Detectar habitaciones
+        # Patrones: "3 habitaciones", "3 hab", "3 dormitorios", "3hab"
+        rooms_patterns = [
+            r'(\d+)\s*(?:habitaciones|habitación|hab|dormitorios|dormitorio)',
+            r'(?:habitaciones|hab|dormitorios):\s*(\d+)'
+        ]
+        for pattern in rooms_patterns:
+            match = re.search(pattern, query_lower)
+            if match:
+                features['rooms'] = int(match.group(1))
+                break
+
+        # Detectar baños
+        # Patrones: "2 baños", "2 baño"
+        bath_patterns = [
+            r'(\d+)\s*(?:baños|baño)',
+            r'(?:baños|baño):\s*(\d+)'
+        ]
+        for pattern in bath_patterns:
+            match = re.search(pattern, query_lower)
+            if match:
+                features['bathrooms'] = int(match.group(1))
+                break
+
+        # Detectar área en m²
+        # Patrones: "80 m2", "80m2", "80 metros"
+        area_patterns = [
+            r'(\d+)\s*(?:m2|m²|metros|metros cuadrados)',
+        ]
+        for pattern in area_patterns:
+            match = re.search(pattern, query_lower)
+            if match:
+                area = int(match.group(1))
+                # Considerar rango ±10%
+                features['min_area'] = int(area * 0.9)
+                features['max_area'] = int(area * 1.1)
+                break
+
+        # Detectar precio
+        # Patrones: "200000€", "200k", "hasta 300000"
+        price_patterns = [
+            r'(?:hasta|máximo|max)\s*(\d+)k',
+            r'(?:hasta|máximo|max)\s*(\d+)(?:€|euros)',
+            r'(\d+)k',
+        ]
+        for pattern in price_patterns:
+            match = re.search(pattern, query_lower)
+            if match:
+                price = int(match.group(1))
+                # Si termina en 'k', multiplicar por 1000
+                if 'k' in match.group(0).lower():
+                    price *= 1000
+                features['max_price'] = price
+                break
+
+        return features
+
+    def calculate_feature_bonus(
+        self,
+        query_features: Dict[str, Optional[int]],
+        metadata: Dict
+    ) -> float:
+        """
+        Calcula bonus por coincidencia de características numéricas.
+
+        Args:
+            query_features: Características extraídas de la query
+            metadata: Metadatos de la propiedad
+
+        Returns:
+            Bonus entre 0 y 0.3
+        """
+        bonus = 0.0
+        matches = 0
+        total_checks = 0
+
+        # Verificar habitaciones (peso: 0.1)
+        if query_features['rooms'] is not None:
+            total_checks += 1
+            prop_rooms = metadata.get('rooms')
+            if prop_rooms and str(prop_rooms) != 'nan':
+                try:
+                    if int(float(prop_rooms)) == query_features['rooms']:
+                        bonus += 0.1
+                        matches += 1
+                except:
+                    pass
+
+        # Verificar baños (peso: 0.05)
+        if query_features['bathrooms'] is not None:
+            total_checks += 1
+            prop_baths = metadata.get('bathrooms')
+            if prop_baths and str(prop_baths) != 'nan':
+                try:
+                    if int(float(prop_baths)) == query_features['bathrooms']:
+                        bonus += 0.05
+                        matches += 1
+                except:
+                    pass
+
+        # Verificar área (peso: 0.08)
+        if query_features['min_area'] is not None:
+            total_checks += 1
+            prop_area = metadata.get('area_m2')
+            if prop_area and str(prop_area) != 'nan':
+                try:
+                    area = float(prop_area)
+                    if query_features['min_area'] <= area <= query_features['max_area']:
+                        bonus += 0.08
+                        matches += 1
+                except:
+                    pass
+
+        # Verificar precio (peso: 0.07)
+        if query_features['max_price'] is not None:
+            total_checks += 1
+            prop_price = metadata.get('price_raw')
+            if prop_price and str(prop_price) != 'nan':
+                try:
+                    price = float(prop_price)
+                    if price <= query_features['max_price']:
+                        bonus += 0.07
+                        matches += 1
+                except:
+                    pass
+
+        return bonus
 
     def detect_geo_intent(self, query: str) -> Dict[str, bool]:
         """
@@ -229,10 +526,11 @@ class GeoSearchEngine:
 
     def search_with_geo_ranking(
         self,
-        collection: Collection,
+        collection: Any,
         query: str,
         n_results: int = 10,
-        geo_weight: float = 0.3
+        geo_weight: float = 0.3,
+        max_distance_km: Optional[float] = None
     ) -> List[Dict]:
         """
         Realiza búsqueda semántica con ranking geográfico.
@@ -242,6 +540,7 @@ class GeoSearchEngine:
             query: Query del usuario
             n_results: Número de resultados a retornar
             geo_weight: Peso del score geográfico (0-1, default 0.3)
+            max_distance_km: Distancia máxima en km para filtrar resultados (None = sin filtro)
 
         Returns:
             Lista de resultados ordenados con scores combinados
@@ -249,6 +548,13 @@ class GeoSearchEngine:
         # Detectar intención geográfica
         geo_intent = self.detect_geo_intent(query)
         has_geo_intent = any(geo_intent.values())
+
+        # Extraer ubicación de la query (si menciona lugares)
+        query_coords = self.extract_location_from_query(query)
+
+        # Extraer características numéricas de la query
+        query_features = self.extract_numerical_features_from_query(query)
+        has_numeric_features = any(v is not None for v in query_features.values())
 
         # Mejorar query
         if has_geo_intent:
@@ -263,7 +569,7 @@ class GeoSearchEngine:
 
         # Generar embedding EXTENDIDO de la query
         # Nota: Las queries no tienen datos de propiedad, así que usamos valores dummy para features adicionales
-        semantic_embedding = self.embeddings_manager.generate_embedding(enhanced_query)
+        semantic_embedding = self.embeddings_manager.generate_embedding(enhanced_query, use_large_model=True)
         if semantic_embedding is None:
             return []
 
@@ -274,7 +580,22 @@ class GeoSearchEngine:
         # Crear embedding extendido con features dummy (queries no tienen propiedades reales)
         # Estructura: semantic (3072) + numerical (3) + geo (2) + poi (20) = 3097 dims
         numerical_features = np.zeros(3, dtype=np.float32)  # Sin precio/habitaciones/área
-        geo_features = np.zeros(2, dtype=np.float32)  # Sin ubicación específica
+
+        # Features geográficas: usar coordenadas extraídas de la query si están disponibles
+        if query_coords:
+            lat, lon = query_coords
+            # Normalizar usando la misma función que para las propiedades
+            geo_features = np.array(
+                self.geo_generator._normalize_geo_features(lat, lon),
+                dtype=np.float32
+            )
+
+            # AMPLIFICAR coordenadas para que tengan más peso en la búsqueda vectorial
+            # Factor de amplificación: 50x para que compitan con las 3072 dimensiones semánticas
+            geo_features = geo_features * 50.0
+        else:
+            geo_features = np.zeros(2, dtype=np.float32)  # Sin ubicación específica
+
         poi_features = np.zeros(20, dtype=np.float32)  # Sin POIs específicos
 
         # Concatenar para formar embedding extendido
@@ -289,7 +610,13 @@ class GeoSearchEngine:
         query_embedding_list = query_embedding.tolist()
 
         # Buscar más resultados de los necesarios para re-ranking
-        search_n = n_results * 3 if has_geo_intent else n_results
+        # Si hay ubicación específica, buscar MUCHOS más para filtrar después
+        if query_coords:
+            search_n = min(n_results * 20, 200)  # Buscar 20x más, máx 200
+        elif has_geo_intent:
+            search_n = n_results * 3
+        else:
+            search_n = n_results
 
         # Realizar búsqueda en ChromaDB
         results = collection.query(
@@ -309,27 +636,56 @@ class GeoSearchEngine:
             metadata = results['metadatas'][0][i]
             document = results['documents'][0][i]
 
-            # Score semántico base (1 - distancia normalizada)
-            semantic_score = max(0, 1 - distance)
+            # Score semántico base
+            # IMPORTANTE: ChromaDB usa distancia L2 (euclidiana) por defecto
+            # Con distancia L2, valores típicos: 0=idéntico, 50-100=muy diferente
+            # Convertimos a score: usar decay exponencial
+            # Para embeddings de 3097 dims, distancia ~60-80 es típica
+            semantic_score = max(0, math.exp(-distance / 30))  # Decay exponencial
 
             # Score de relevancia (del SearchEngine base)
             relevance_score = self.calculate_relevance_score(distance, metadata)
 
-            # Score geográfico
+            # Score geográfico basado en POIs
             geo_score = 0.0
             if has_geo_intent:
                 poi_data = metadata.get('poi_data')
                 geo_score = self.calculate_geo_score(poi_data, geo_intent)
 
+            # Score de ubicación (distancia geográfica real)
+            location_score = 0.0
+            if query_coords:
+                location_score = self.calculate_location_score(
+                    query_coords,
+                    metadata.get('lat'),
+                    metadata.get('lon')
+                )
+
+            # Bonus por características numéricas
+            feature_bonus = 0.0
+            if has_numeric_features:
+                feature_bonus = self.calculate_feature_bonus(query_features, metadata)
+
             # Score combinado
-            if has_geo_intent:
-                # Combinar: semantic + relevance + geo
+            if query_coords:
+                # Si hay coordenadas específicas en la query, priorizar ubicación
+                # 35% ubicación + 35% relevancia + 15% POIs + bonus features
+                combined_score = (
+                    0.35 * location_score +
+                    0.35 * relevance_score +
+                    0.15 * geo_score +
+                    feature_bonus  # Hasta +0.3
+                )
+            elif has_geo_intent:
+                # Si hay intención geo pero sin ubicación específica, usar POIs
                 combined_score = (
                     (1 - geo_weight) * relevance_score +
-                    geo_weight * geo_score
+                    geo_weight * geo_score +
+                    feature_bonus  # Hasta +0.3
                 )
             else:
-                combined_score = relevance_score
+                # Solo semántica + features
+                combined_score = relevance_score + feature_bonus
 
             processed_results.append({
                 'id': result_id,
@@ -337,10 +693,40 @@ class GeoSearchEngine:
                 'semantic_score': semantic_score,
                 'relevance_score': relevance_score,
                 'geo_score': geo_score,
+                'location_score': location_score,
+                'feature_bonus': feature_bonus,
                 'distance': distance,
                 'metadata': metadata,
                 'document': document
             })
+
+        # Filtrar por distancia máxima si se especifica ubicación
+        if query_coords and max_distance_km is not None:
+            filtered_results = []
+            for result in processed_results:
+                # Calcular distancia real si no se ha calculado antes
+                lat = result['metadata'].get('lat')
+                lon = result['metadata'].get('lon')
+
+                if lat and lon:
+                    try:
+                        prop_lat = float(lat) if not isinstance(lat, float) else lat
+                        prop_lon = float(lon) if not isinstance(lon, float) else lon
+
+                        if not (math.isnan(prop_lat) or math.isnan(prop_lon)):
+                            distance_km = self.calculate_haversine_distance(
+                                query_coords[0], query_coords[1],
+                                prop_lat, prop_lon
+                            )
+
+                            # Solo incluir si está dentro del radio
+                            if distance_km <= max_distance_km:
+                                result['distance_km'] = distance_km
+                                filtered_results.append(result)
+                    except (ValueError, TypeError):
+                        pass
+
+            processed_results = filtered_results
 
         # Ordenar por score combinado
         processed_results.sort(key=lambda x: x['score'], reverse=True)
@@ -363,7 +749,8 @@ class GeoSearchEngine:
 
         # Información básica
         output.append(f"Score: {result['score']:.4f} (Semántico: {result['semantic_score']:.4f}, "
-                      f"Relevancia: {result['relevance_score']:.4f}, Geo: {result['geo_score']:.4f})")
+                      f"Relevancia: {result['relevance_score']:.4f}, Ubicación: {result.get('location_score', 0):.4f}, "
+                      f"Geo: {result['geo_score']:.4f})")
 
         if metadata.get('title'):
             output.append(f"Título: {metadata['title']}")
@@ -415,7 +802,7 @@ class GeoSearchEngine:
 
     def search_and_display_geo(
         self,
-        collection: Collection,
+        collection: Any,
         query: str,
         n_results: int = 5,
         geo_weight: float = 0.3

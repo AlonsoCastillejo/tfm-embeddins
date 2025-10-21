@@ -182,7 +182,7 @@ def store_in_chromadb(
     texts: list,
     df: pd.DataFrame,
     collection_name: str = "pisos_geo"
-) -> chromadb.Collection:
+):
     """
     Almacena embeddings y metadatos en ChromaDB.
 
@@ -193,7 +193,7 @@ def store_in_chromadb(
         collection_name: Nombre de la colección
 
     Returns:
-        Colección de ChromaDB
+        Colección de ChromaDB (Any type)
     """
     print(f"\n{'='*80}")
     print(f"PASO 4: Almacenamiento en ChromaDB")
@@ -212,10 +212,11 @@ def store_in_chromadb(
     except:
         pass
 
-    # Crear colección
+    # Crear colección con distancia COSENO (apropiada para embeddings semánticos)
     collection = client.create_collection(
         name=collection_name,
-        metadata={"description": "Propiedades con embeddings geográficos extendidos"}
+        metadata={"description": "Propiedades con embeddings geográficos extendidos",
+                  "hnsw:space": "cosine"}
     )
 
     print(f"\nInsertando {len(embeddings)} documentos...")
@@ -226,14 +227,14 @@ def store_in_chromadb(
 
     for idx, row in df.iterrows():
         metadata = {
-            'title': str(row.get('title', '')),
-            'location': str(row.get('location', '')),
-            'city_name': str(row.get('city_name', '')),
-            'price_raw': str(row.get('price_raw', '')),
-            'rooms': str(row.get('rooms', '')),
-            'bathrooms': str(row.get('bathrooms', '')),
-            'area_m2': str(row.get('area_m2', '')),
-            'url': str(row.get('url', '')),
+            'title': str(row.get('title') or row.get('titulo', '')),
+            'location': str(row.get('location') or row.get('barrio', '')),
+            'city_name': str(row.get('city_name') or row.get('localidad', '')),
+            'price_raw': str(row.get('price_raw') or row.get('precio', '')),
+            'rooms': str(row.get('rooms') or row.get('Habitaciones', '')),
+            'bathrooms': str(row.get('bathrooms') or row.get('Baños', '')),
+            'area_m2': str(row.get('area_m2') or row.get('metros', '')),
+            'url': str(row.get('url') or row.get('url_inmueble', '')),
             'lat': str(row.get('lat', '')),
             'lon': str(row.get('lon', '')),
             'poi_data': str(row.get('poi_data', ''))
@@ -259,7 +260,7 @@ def store_in_chromadb(
 
 
 def test_geo_searches(
-    collection: chromadb.Collection,
+    collection,
     embeddings_manager: EmbeddingsManager
 ):
     """

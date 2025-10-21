@@ -162,7 +162,7 @@ class GeoEmbeddingsGenerator:
         base_text = '. '.join(base_parts)
 
         # Añadir información de POIs si está disponible
-        if poi_data_json and poi_data_json != 'null':
+        if pd.notna(poi_data_json) and isinstance(poi_data_json, str) and poi_data_json != 'null':
             import json
             try:
                 pois = json.loads(poi_data_json)
@@ -270,7 +270,7 @@ class GeoEmbeddingsGenerator:
 
         # Generar embeddings semánticos en batch
         print("Generando embeddings semánticos...")
-        semantic_embeddings = self.embeddings_manager.generate_embeddings_batch(texts)
+        semantic_embeddings = self.embeddings_manager.generate_embeddings_batch(texts, use_large_model=True)
 
         # Añadir features adicionales a cada embedding
         print("Añadiendo features geográficas y de POIs...")

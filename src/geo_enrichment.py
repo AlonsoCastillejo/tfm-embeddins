@@ -461,11 +461,11 @@ class GeoEnricher:
             poi_data_json: JSON string con datos de POIs
 
         Returns:
-            Vector de 20 features numéricas:
-            - 6 features de conteo (número de POIs por categoría)
-            - 6 features de distancia mínima por categoría
-            - 6 features de densidad (POIs por km²)
-            - 2 features agregadas (total POIs, distancia promedio)
+            Vector de 20 features numéricas NORMALIZADAS a [0, 1]:
+            - 6 features de conteo (número de POIs por categoría, norm. max=10)
+            - 6 features de distancia mínima por categoría (norm. max=500m)
+            - 6 features de densidad (POIs por km², norm. max=50)
+            - 2 features agregadas (total POIs norm. max=50, distancia promedio norm. max=500m)
         """
         if not poi_data_json or poi_data_json == 'null':
             return [0.0] * 20
@@ -478,9 +478,11 @@ class GeoEnricher:
         features = []
         categories = ['transport', 'services', 'education', 'health', 'leisure', 'culture']
 
-        # Conteos por categoría (6 features)
+        # Conteos por categoría (6 features) - NORMALIZADOS a [0, 1]
+        # Asumimos que 10 POIs en una categoría es el máximo razonable en 500m
         counts = [len(pois.get(cat, [])) for cat in categories]
-        features.extend(counts)
+        normalized_counts = [min(count / 10.0, 1.0) for count in counts]
+        features.extend(normalized_counts)
 
         # Distancia mínima por categoría (6 features)
         # Normalizado: 0 si no hay POIs, sino 1 - (dist_min / 500)
@@ -495,15 +497,19 @@ class GeoEnricher:
                 min_distances.append(0.0)
         features.extend(min_distances)
 
-        # Densidad por categoría (6 features)
+        # Densidad por categoría (6 features) - NORMALIZADAS a [0, 1]
         # POIs por km² en área de búsqueda
         area_km2 = 3.14159 * (0.5 ** 2)  # Área del círculo de 500m radio
         densities = [count / area_km2 for count in counts]
-        features.extend(densities)
+        # Normalizar: asumimos densidad máxima de ~50 POIs/km² como referencia urbana alta
+        normalized_densities = [min(density / 50.0, 1.0) for density in densities]
+        features.extend(normalized_densities)
 
         # Features agregadas (2 features)
         total_pois = sum(counts)
-        features.append(total_pois)
+        # Normalizar total: asumimos máximo razonable de 50 POIs en 500m
+        normalized_total = min(total_pois / 50.0, 1.0)
+        features.append(normalized_total)
 
         # Distancia promedio a los 5 POIs más cercanos
         all_distances = []

@@ -13,11 +13,17 @@ from src.database_manager import DatabaseManager
 from src.embeddings_manager import EmbeddingsManager
 from src.query_enhancer import QueryEnhancer
 from src.search_engine import PropertySearchEngine
+from src.geo_search_engine import GeoSearchEngine
+from src.geo_enrichment import GeoEnricher
+from src.geo_embeddings import GeoEmbeddingsGenerator
+import chromadb
 
 
 class PropertySearchApp:
     def __init__(self):
         self.search_engine = PropertySearchEngine()
+        self.geo_search_engine = None  # Se inicializará bajo demanda
+        self.geo_collection = None  # Colección de ChromaDB para geo embeddings
 
     # Cargamos y procesamos CSV con separación texto/metadata
     def load_and_process_data(self, csv_file):
@@ -246,6 +252,200 @@ class PropertySearchApp:
         else:
             print("Operación cancelada")
 
+    def initialize_geo_search(self):
+        """Inicializa el motor de búsqueda geográfica"""
+        if self.geo_search_engine is None:
+            try:
+                embeddings_manager = EmbeddingsManager()
+                self.geo_search_engine = GeoSearchEngine(embeddings_manager)
+
+                # Conectar a la colección de geo embeddings
+                client = chromadb.PersistentClient(path=Config.CHROMADB_PATH)
+                try:
+                    self.geo_collection = client.get_collection("pisos_geo")
+                    print(f"Colección 'pisos_geo' cargada: {self.geo_collection.count()} propiedades")
+                except Exception:
+                    print("ADVERTENCIA: No se encontró la colección 'pisos_geo'")
+                    print("Ejecuta primero el pipeline de geo embeddings:")
+                    print("  python example_geo_pipeline.py --sample-size 1000 --radius 500")
+                    return False
+
+                return True
+            except Exception as e:
+                print(f"Error al inicializar búsqueda geográfica: {e}")
+                return False
+        return True
+
+    def search_geo_interactive(self):
+        """Búsqueda interactiva con geolocalización y POIs"""
+        print("\n<<BÚSQUEDA CON GEO-EMBEDDING>>")
+        print("=" * 50)
+        print("Esta búsqueda combina:")
+        print("  • Búsqueda semántica tradicional")
+        print("  • Geolocalización y proximidad")
+        print("  • Puntos de interés cercanos (POIs)")
+        print("\nEjemplos de consultas:")
+        print("  - 'piso cerca de metro'")
+        print("  - 'apartamento cerca de supermercados y parques'")
+        print("  - 'piso luminoso 3 habitaciones cerca de colegio'")
+        print("  - 'vivienda cerca de hospital y transporte'")
+        print("\nEscribe 'salir' para volver al menú\n")
+
+        # Inicializar si es necesario
+        if not self.initialize_geo_search():
+            input("\nPresiona Enter para volver al menú...")
+            return
+
+        while True:
+            query = input("¿Qué propiedad buscas? ")
+
+            if query.lower() in ["salir", "exit", "quit"]:
+                print("¡Volviendo al menú principal!")
+                break
+
+            if not query.strip():
+                continue
+
+            try:
+                # Detectar intención geográfica
+                geo_intent = self.geo_search_engine.detect_geo_intent(query)
+                has_geo_intent = any(geo_intent.values())
+
+                # Ajustar peso geográfico según la intención
+                if has_geo_intent:
+                    geo_weight = 0.3  # 30% peso geográfico si hay intención geo
+                    print(f"\n🌍 Intención geográfica detectada: {[k for k, v in geo_intent.items() if v]}")
+                else:
+                    geo_weight = 0.1  # 10% peso geográfico si no hay intención explícita
+
+                # Realizar búsqueda (el filtro de distancia se maneja dentro)
+                results = self.geo_search_engine.search_with_geo_ranking(
+                    collection=self.geo_collection,
+                    query=query,
+                    n_results=3,
+                    geo_weight=geo_weight,
+                    max_distance_km=50  # Siempre usar filtro de 50 km
+                )
+
+                self.print_geo_results(query, results)
+
+            except Exception as e:
+                print(f"Error en la búsqueda: {e}")
+                import traceback
+                traceback.print_exc()
+
+    def print_geo_results(self, query, results):
+        """Imprime resultados de búsqueda geográfica"""
+        if not results:
+            print(f"[KO] No se encontraron resultados para: '{query}'\n")
+            return
+
+        print(f"\nRESULTADOS PARA: '{query}'")
+        print("=" * 80)
+
+        for i, result in enumerate(results, 1):
+            metadata = result["metadata"]
+            document = result["document"]
+
+            print(f"\n{'='*80}")
+            print(f"OPCIÓN {i}")
+
+            # Mostrar score total y componentes
+            score_parts = [f"Total: {result['score']:.3f}"]
+            if result['semantic_score'] > 0:
+                score_parts.append(f"Semántico: {result['semantic_score']:.3f}")
+            if result.get('location_score', 0) > 0:
+                score_parts.append(f"Ubicación: {result.get('location_score', 0):.3f}")
+            if result.get('feature_bonus', 0) > 0:
+                score_parts.append(f"✓ Características: +{result.get('feature_bonus', 0):.3f}")
+            if result['geo_score'] > 0:
+                score_parts.append(f"POIs: {result['geo_score']:.3f}")
+
+            print(f"Score: {' | '.join(score_parts)}")
+            print("=" * 80)
+
+            # Información básica
+            if metadata.get('title'):
+                print(f"\n📍 {metadata['title']}")
+
+            # Ubicación con coordenadas
+            location_parts = []
+            if metadata.get('city_name'):
+                location_parts.append(metadata['city_name'])
+            if metadata.get('location'):
+                location_parts.append(metadata['location'])
+
+            if location_parts:
+                location_str = " - ".join(location_parts)
+                print(f"Ubicación: {location_str}")
+
+            if metadata.get('lat') and metadata.get('lon') and metadata['lat'] != 'nan':
+                coord_str = f"Coordenadas: {metadata['lat']}, {metadata['lon']}"
+                # Añadir distancia si está disponible
+                if 'distance_km' in result:
+                    coord_str += f" (Distancia: {result['distance_km']:.1f} km)"
+                print(coord_str)
+
+            # Características principales
+            print("\nINFORMACIÓN PRINCIPAL:")
+            details = []
+
+            if metadata.get('price_raw') and metadata['price_raw'] != 'nan':
+                try:
+                    precio = float(metadata['price_raw'])
+                    details.append(f"Precio: {precio:,.0f}€")
+                except:
+                    details.append(f"Precio: {metadata['price_raw']}")
+
+            if metadata.get('rooms') and metadata['rooms'] != 'nan':
+                details.append(f"Habitaciones: {metadata['rooms']}")
+
+            if metadata.get('bathrooms') and metadata['bathrooms'] != 'nan':
+                details.append(f"Baños: {metadata['bathrooms']}")
+
+            if metadata.get('area_m2') and metadata['area_m2'] != 'nan':
+                details.append(f"Superficie: {metadata['area_m2']} m²")
+
+            for detail in details:
+                print(f"   • {detail}")
+
+            # POIs cercanos si hay score geográfico
+            if result['geo_score'] > 0 and metadata.get('poi_data') and metadata['poi_data'] != 'null':
+                try:
+                    import json
+                    pois = json.loads(metadata['poi_data'])
+
+                    print("\n🗺️  PUNTOS DE INTERÉS CERCANOS:")
+                    poi_count = 0
+                    for category, items in pois.items():
+                        if items and poi_count < 5:  # Mostrar máximo 5 POIs
+                            for poi in items[:2]:  # Máximo 2 por categoría
+                                if poi_count >= 5:
+                                    break
+                                name = poi.get('name', 'Sin nombre')
+                                if name != 'Sin nombre':
+                                    distance = poi.get('distance', 0)
+                                    category_emoji = {
+                                        'transport': '🚇',
+                                        'services': '🏪',
+                                        'education': '🎓',
+                                        'health': '🏥',
+                                        'leisure': '🎾',
+                                        'culture': '🎭'
+                                    }.get(category, '📍')
+                                    print(f"   {category_emoji} {name} ({distance:.0f}m)")
+                                    poi_count += 1
+                except:
+                    pass
+
+            # URL
+            if metadata.get('url') and metadata['url'] != 'nan':
+                print(f"\n🔗 Ver detalles: {metadata['url']}")
+
+            print("-" * 80)
+
+        print("\n")
+
 
 def main():
     """Función principal"""
@@ -258,12 +458,13 @@ def main():
         print("\n- OPCIONES:")
         print("1. Cargar datos desde CSV")
         print("2. Ver estadísticas")
-        print("3. Buscar propiedades")
-        print("4. Probar análisis LLM")
-        print("5. Borrar base de datos")
-        print("6. Salir")
+        print("3. Buscar propiedades (búsqueda semántica)")
+        print("4. Buscar con GEO-EMBEDDING (geolocalización + POIs) ⭐ NUEVO")
+        print("5. Probar análisis LLM")
+        print("6. Borrar base de datos")
+        print("7. Salir")
 
-        choice = input("\nSelecciona una opción (1-6): ")
+        choice = input("\nSelecciona una opción (1-7): ")
 
         if choice == "1":
             csv_file = input("Nombre del archivo CSV: ")
@@ -279,12 +480,15 @@ def main():
             app.search_interactive()
 
         elif choice == "4":
-            app.test_llm_analysis()
+            app.search_geo_interactive()
 
         elif choice == "5":
-            app.reset_database()
+            app.test_llm_analysis()
 
         elif choice == "6":
+            app.reset_database()
+
+        elif choice == "7":
             print("¡Hasta luego!")
             break
 
