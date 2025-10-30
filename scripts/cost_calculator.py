@@ -17,10 +17,10 @@ import pandas as pd
 import argparse
 from typing import Dict, List, Tuple
 
-# Añadir src al path para imports
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'src'))
+# Añadir root al path para imports
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
-from data_processor import DataProcessor
+from src.core.data_processor import DataProcessor
 
 class EmbeddingCostCalculator:
     """Calculadora de costos para embeddings OpenAI"""

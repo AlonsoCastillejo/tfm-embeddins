@@ -1,20 +1,29 @@
+"""
+Aplicación Web Streamlit para búsqueda de propiedades con geo-embeddings.
+
+Uso:
+    streamlit run apps/web_app.py
+"""
+
 import streamlit as st
 import pandas as pd
 import os
 import shutil
 import sys
+from pathlib import Path
 from datetime import datetime
 import json
 
-# Añadir src al path para imports
-sys.path.append('./src')
+# Añadir directorio raíz al path para imports
+ROOT_DIR = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT_DIR))
 
-from src.data_processor import DataProcessor
-from src.embeddings_manager import EmbeddingsManager
-from src.database_manager import DatabaseManager
-from src.search_engine import PropertySearchEngine
-from src.query_enhancer import QueryEnhancer
-from src.config import Config
+from src.core.data_processor import DataProcessor
+from src.core.embeddings_manager import EmbeddingsManager
+from src.core.database_manager import DatabaseManager
+from src.utils.search_engine import PropertySearchEngine
+from src.core.query_enhancer import QueryEnhancer
+from src.core.config import Config
 
 # Configuración de página
 st.set_page_config(
