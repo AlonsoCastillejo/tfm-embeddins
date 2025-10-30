@@ -1736,8 +1736,8 @@
     -0.8847539
   ],
   "Las Fuentes-Cartuja Baja, Las Fuentes-Cartuja Baja, Zaragoza, España": [
-    40.6265535,
-    -4.0268806
+    41.638038,
+    -0.8506182
   ],
   "Delicias, Delicias, Zaragoza, España": [
     41.6504077,
@@ -2104,8 +2104,8 @@
     -0.8868218
   ],
   "Barrios Rurales del Norte, Barrios Rurales del Norte, Zaragoza, España": [
-    40.6265535,
-    -4.0268806
+    41.6864429,
+    -0.8248408
   ],
   "Calle de Don José Echegaray, Delicias, Zaragoza, 50010, España": [
     41.6497365,
@@ -2526,5 +2526,57 @@
   "La Latina, Madrid, España": [
     40.4112911,
     -3.7083094
+  ],
+  "Valencia, España": [
+    39.4697065,
+    -0.3763353
+  ],
+  "Barcelona, España": [
+    41.3825802,
+    2.177073
+  ],
+  "Sevilla, España": [
+    37.3886303,
+    -5.9953403
+  ],
+  "Málaga, España": [
+    36.7213028,
+    -4.4216366
+  ],
+  "Calle de Nueva Delhi, 6, Avenida de las Ciencias-Emilio Lemos, Sevilla, 41020, España": [
+    37.401536,
+    -5.9250875
+  ],
+  "Calle Japón, s/n, Avenida de las Ciencias-Emilio Lemos, Sevilla, 41020, España": [
+    37.401536,
+    -5.9250875
+  ],
+  "Salamanca, Madrid, España": [
+    40.4270451,
+    -3.6806024
+  ],
+  "Carabanchel, Madrid, España": [
+    40.3742112,
+    -3.744676
+  ],
+  "Carabanchel, Madrid": [
+    40.3742112,
+    -3.744676
+  ],
+  "Barrio de Carabanchel, Madrid, España": [
+    40.3698611,
+    -3.7534342
+  ],
+  "28025, Madrid, España": [
+    40.3831634,
+    -3.7346537
+  ],
+  "Usera, Madrid, España": [
+    40.383894,
+    -3.7064459
+  ],
+  "Vallecas, Madrid, España": [
+    40.3868601,
+    -3.6591803
   ]
 }

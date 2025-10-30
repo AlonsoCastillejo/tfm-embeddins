@@ -13,6 +13,8 @@ from geopy.exc import GeocoderTimedOut, GeocoderServiceError
 import overpy
 from tqdm import tqdm
 
+from ..utils.geo_utils import calculate_haversine_distance
+
 
 class GeoEnricher:
     """Enriquece datos de propiedades con información geográfica y POIs."""
@@ -378,18 +380,48 @@ class GeoEnricher:
         Returns:
             Distancia en metros
         """
-        from math import radians, sin, cos, sqrt, atan2
+        return calculate_haversine_distance(lat1, lon1, lat2, lon2, unit='m')
 
-        R = 6371000  # Radio de la Tierra en metros
+    def _enrich_single_property(self, idx: int, row: pd.Series, radius_meters: int) -> Dict:
+        """
+        Enriquece una sola propiedad con geocoding y POIs.
 
-        phi1, phi2 = radians(lat1), radians(lat2)
-        delta_phi = radians(lat2 - lat1)
-        delta_lambda = radians(lon2 - lon1)
+        Args:
+            idx: Índice de la fila
+            row: Fila del DataFrame
+            radius_meters: Radio de búsqueda para POIs
 
-        a = sin(delta_phi/2)**2 + cos(phi1) * cos(phi2) * sin(delta_lambda/2)**2
-        c = 2 * atan2(sqrt(a), sqrt(1-a))
+        Returns:
+            Diccionario con datos enriquecidos
+        """
+        address = self._build_address(row)
+        coords = self.geocode_address(address)
 
-        return R * c
+        if coords:
+            lat, lon = coords
+            # Consultar POIs con manejo robusto de errores
+            try:
+                pois = self.query_pois_nearby(lat, lon, radius_meters)
+            except Exception as e:
+                print(f"Error consultando POIs para {address}: {e}")
+                pois = {}
+
+            return {
+                'index': idx,
+                'address': address,
+                'lat': lat,
+                'lon': lon,
+                'poi_data': json.dumps(pois, ensure_ascii=False)
+            }
+        else:
+            print(f"No se pudo geocodificar: {address}")
+            return {
+                'index': idx,
+                'address': address,
+                'lat': None,
+                'lon': None,
+                'poi_data': None
+            }
 
     def enrich_dataframe(
         self,
@@ -406,46 +438,14 @@ class GeoEnricher:
         Returns:
             DataFrame enriquecido con columnas lat, lon y poi_data
         """
-        enriched_data = []
+        # Procesar cada propiedad
+        enriched_data = [
+            self._enrich_single_property(idx, row, radius_meters)
+            for idx, row in tqdm(df.iterrows(), total=len(df), desc="Enriqueciendo propiedades")
+        ]
 
-        for idx, row in tqdm(df.iterrows(), total=len(df), desc="Enriqueciendo propiedades"):
-            # Construir dirección
-            address = self._build_address(row)
-
-            # Geocoding
-            coords = self.geocode_address(address)
-
-            if coords:
-                lat, lon = coords
-
-                # Consultar POIs
-                try:
-                    pois = self.query_pois_nearby(lat, lon, radius_meters)
-                except Exception as e:
-                    print(f"Error consultando POIs para {address}: {e}")
-                    pois = {}
-
-                enriched_data.append({
-                    'index': idx,
-                    'address': address,
-                    'lat': lat,
-                    'lon': lon,
-                    'poi_data': json.dumps(pois, ensure_ascii=False)
-                })
-            else:
-                print(f"No se pudo geocodificar: {address}")
-                enriched_data.append({
-                    'index': idx,
-                    'address': address,
-                    'lat': None,
-                    'lon': None,
-                    'poi_data': None
-                })
-
-        # Crear DataFrame enriquecido
+        # Crear DataFrame enriquecido y mergear con original
         enriched_df = pd.DataFrame(enriched_data)
-
-        # Mergear con DataFrame original
         result_df = df.copy()
         result_df['lat'] = enriched_df['lat'].values
         result_df['lon'] = enriched_df['lon'].values

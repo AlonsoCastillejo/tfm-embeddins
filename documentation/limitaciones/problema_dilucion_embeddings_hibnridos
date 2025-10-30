@@ -1,0 +1,21 @@
+---
+date: 2025-10-25
+tags:
+    -
+hubs:
+    - "[[]]"
+urls:
+    -
+---
+
+# problema_dilucion_embeddings_hibnridos
+
+
+El problema surge de la estrategía inicial de combinar la representación semántica de alta dimensionalidad (3072 dim) con las características numéricas de baja dimensionalidad en un único vector de embedding (5 dim).
+
+- Vector final 3077 dimensionesl, valores numéricos representando solo el 0,16% del vector total, por lo que no tienen NADA de relevancia en la búsqueda por estos embeddings.
+
+*Solución implementada para este problema:* Filtros Nativos
+- No ha sido modificar la proporción del embedding sino enforzar las restricciones duras fuera del cálculo de similitud vectorial, mediante filtros nativos (SQL-Like) de ChromaDB
+
+

@@ -5,7 +5,14 @@ Script para borrar la base de datos ChromaDB y empezar limpio
 import chromadb
 import shutil
 import os
-from config import Config
+import sys
+from pathlib import Path
+
+# Añadir directorio raíz al path para imports
+ROOT_DIR = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
+from src.core.config import Config
 
 def reset_database():
     """Borra completamente la base de datos ChromaDB"""
@@ -15,8 +22,8 @@ def reset_database():
     try:
         # Método 1: Intentar borrar la colección
         client = chromadb.PersistentClient(path=Config.CHROMADB_PATH)
-        client.delete_collection(Config.COLLECTION_NAME)
-        print(f"✓ Colección '{Config.COLLECTION_NAME}' eliminada")
+        client.delete_collection(Config.COLLECTION_NAME_GEO)
+        print(f"✓ Colección '{Config.COLLECTION_NAME_GEO}' eliminada")
     except Exception as e:
         print(f"- No se pudo eliminar colección: {e}")
 

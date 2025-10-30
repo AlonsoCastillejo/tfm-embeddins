@@ -1,21 +1,31 @@
+"""
+Aplicación CLI para búsqueda de propiedades con geo-embeddings.
+
+Uso:
+    python apps/cli_app.py
+"""
+
 import os
 import shutil
 import sys
+from pathlib import Path
 
 import pandas as pd
 
-# Añadir src al path para imports
-sys.path.append("./src")
+# Añadir directorio raíz al path para imports
+ROOT_DIR = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT_DIR))
 
-from src.config import Config
-from src.data_processor import DataProcessor
-from src.database_manager import DatabaseManager
-from src.embeddings_manager import EmbeddingsManager
-from src.query_enhancer import QueryEnhancer
-from src.search_engine import PropertySearchEngine
-from src.geo_search_engine import GeoSearchEngine
-from src.geo_enrichment import GeoEnricher
-from src.geo_embeddings import GeoEmbeddingsGenerator
+from src.core.config import Config
+from src.core.data_processor import DataProcessor
+from src.core.database_manager import DatabaseManager
+from src.core.embeddings_manager import EmbeddingsManager
+from src.core.query_enhancer import QueryEnhancer
+from src.utils.search_engine import PropertySearchEngine
+from src.utils import query_processor
+from src.geo.geo_search_engine import GeoSearchEngine
+from src.geo.geo_enrichment import GeoEnricher
+from src.geo.geo_embeddings import GeoEmbeddingsGenerator
 import chromadb
 
 
@@ -308,7 +318,7 @@ class PropertySearchApp:
 
             try:
                 # Detectar intención geográfica
-                geo_intent = self.geo_search_engine.detect_geo_intent(query)
+                geo_intent = query_processor.detect_geo_intent(query)
                 has_geo_intent = any(geo_intent.values())
 
                 # Ajustar peso geográfico según la intención
@@ -318,13 +328,13 @@ class PropertySearchApp:
                 else:
                     geo_weight = 0.1  # 10% peso geográfico si no hay intención explícita
 
-                # Realizar búsqueda (el filtro de distancia se maneja dentro)
-                results = self.geo_search_engine.search_with_geo_ranking(
+                # Realizar búsqueda
+                results = self.geo_search_engine.search(
                     collection=self.geo_collection,
                     query=query,
                     n_results=3,
                     geo_weight=geo_weight,
-                    max_distance_km=50  # Siempre usar filtro de 50 km
+                    max_distance_km=50
                 )
 
                 self.print_geo_results(query, results)
@@ -459,7 +469,7 @@ def main():
         print("1. Cargar datos desde CSV")
         print("2. Ver estadísticas")
         print("3. Buscar propiedades (búsqueda semántica)")
-        print("4. Buscar con GEO-EMBEDDING (geolocalización + POIs) ⭐ NUEVO")
+        print("4. Buscar con GEO-EMBEDDING (geolocalización + POIs)")
         print("5. Probar análisis LLM")
         print("6. Borrar base de datos")
         print("7. Salir")

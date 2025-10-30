@@ -109487,5 +109487,366 @@
     ],
     "leisure": [],
     "culture": []
+  },
+  "39.4613,-0.3707,500": {
+    "transport": [],
+    "services": [
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Sorni",
+        "lat": 39.4617018,
+        "lon": -0.3707228,
+        "distance": 46.93369794302901
+      },
+      {
+        "type": "supermarket",
+        "name": "Suma",
+        "lat": 39.4606516,
+        "lon": -0.36949,
+        "distance": 123.43422054828449
+      },
+      {
+        "type": "pharmacy",
+        "name": "Concha Espejo Cervello",
+        "lat": 39.4612447,
+        "lon": -0.3686515,
+        "distance": 173.67661851455972
+      },
+      {
+        "type": "supermarket",
+        "name": "Mr Kriz",
+        "lat": 39.4594146,
+        "lon": -0.372145,
+        "distance": 242.97485045506102
+      },
+      {
+        "type": "supermarket",
+        "name": "Supermercat D'omar",
+        "lat": 39.4636691,
+        "lon": -0.3719267,
+        "distance": 286.45295551281464
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Castel Aznar CB",
+        "lat": 39.4625801,
+        "lon": -0.3736947,
+        "distance": 296.81792043415845
+      },
+      {
+        "type": "pharmacy",
+        "name": "Reino de Valencia",
+        "lat": 39.4640311,
+        "lon": -0.3700119,
+        "distance": 310.9909960381414
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Julián Albelda Oliver",
+        "lat": 39.4587012,
+        "lon": -0.369205,
+        "distance": 313.3995168788908
+      },
+      {
+        "type": "supermarket",
+        "name": "Lidl",
+        "lat": 39.4609157,
+        "lon": -0.3668477,
+        "distance": 330.9904313707975
+      },
+      {
+        "type": "supermarket",
+        "name": "Cocó Granel",
+        "lat": 39.4596566,
+        "lon": -0.3739069,
+        "distance": 331.16693442031976
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Sueca (Lda MªDolores Tomás Vallés)",
+        "lat": 39.459561,
+        "lon": -0.3738487,
+        "distance": 332.98238937447593
+      },
+      {
+        "type": "supermarket",
+        "name": "Mercadona",
+        "lat": 39.4598674,
+        "lon": -0.3741169,
+        "distance": 334.78842032563193
+      },
+      {
+        "type": "pharmacy",
+        "name": "Sin nombre",
+        "lat": 39.4639303,
+        "lon": -0.3729748,
+        "distance": 354.63936612657545
+      },
+      {
+        "type": "supermarket",
+        "name": "Consum",
+        "lat": 39.4612087,
+        "lon": -0.3750575,
+        "distance": 376.40398098361237
+      },
+      {
+        "type": "supermarket",
+        "name": "Coaliment",
+        "lat": 39.457928,
+        "lon": -0.3717818,
+        "distance": 384.8185335067299
+      },
+      {
+        "type": "supermarket",
+        "name": "Consum",
+        "lat": 39.4615851,
+        "lon": -0.3660587,
+        "distance": 397.6523072710291
+      },
+      {
+        "type": "pharmacy",
+        "name": "Gastaldi Rodrigo",
+        "lat": 39.4622702,
+        "lon": -0.3662078,
+        "distance": 398.8673127660152
+      },
+      {
+        "type": "pharmacy",
+        "name": "Sin nombre",
+        "lat": 39.464845,
+        "lon": -0.3721511,
+        "distance": 416.0487652778386
+      },
+      {
+        "type": "supermarket",
+        "name": "Suma",
+        "lat": 39.463893,
+        "lon": -0.3671389,
+        "distance": 420.03422994337626
+      },
+      {
+        "type": "supermarket",
+        "name": "Supermercados Charter",
+        "lat": 39.4580759,
+        "lon": -0.373489,
+        "distance": 430.6392003710565
+      },
+      {
+        "type": "pharmacy",
+        "name": "Cerdá",
+        "lat": 39.4651718,
+        "lon": -0.3703468,
+        "distance": 433.5037074978277
+      },
+      {
+        "type": "pharmacy",
+        "name": "Sin nombre",
+        "lat": 39.4614065,
+        "lon": -0.3655561,
+        "distance": 439.58387381521607
+      },
+      {
+        "type": "supermarket",
+        "name": "Consum",
+        "lat": 39.45897,
+        "lon": -0.3664771,
+        "distance": 442.57868985426717
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Álvarez",
+        "lat": 39.4585134,
+        "lon": -0.3744378,
+        "distance": 446.2529516684509
+      },
+      {
+        "type": "supermarket",
+        "name": "Consum",
+        "lat": 39.4604631,
+        "lon": -0.3758083,
+        "distance": 450.06843514088337
+      },
+      {
+        "type": "supermarket",
+        "name": "Biosofia",
+        "lat": 39.4605336,
+        "lon": -0.3758709,
+        "distance": 453.83114547269764
+      },
+      {
+        "type": "pharmacy",
+        "name": "Lda. María Teresa Saus Bernabé",
+        "lat": 39.4571957,
+        "lon": -0.3725937,
+        "distance": 483.27892815663967
+      },
+      {
+        "type": "pharmacy",
+        "name": "Sin nombre",
+        "lat": 39.4629397,
+        "lon": -0.375983,
+        "distance": 491.65280584670296
+      }
+    ],
+    "education": [],
+    "health": [
+      {
+        "type": "clinic",
+        "name": "Centre de Salut de Russafa",
+        "lat": 39.4640676,
+        "lon": -0.3720259,
+        "distance": 330.8354662949861
+      },
+      {
+        "type": "clinic",
+        "name": "Espacio de Salud DKV Valencia",
+        "lat": 39.4645022,
+        "lon": -0.3707033,
+        "distance": 358.1454525011966
+      }
+    ],
+    "leisure": [],
+    "culture": []
+  },
+  "41.638,-0.8506,500": {
+    "transport": [],
+    "services": [],
+    "education": [],
+    "health": [],
+    "leisure": [],
+    "culture": []
+  },
+  "41.6864,-0.8248,500": {
+    "transport": [],
+    "services": [
+      {
+        "type": "pharmacy",
+        "name": "Pallerés García, Isabel",
+        "lat": 41.6865745,
+        "lon": -0.8286425,
+        "distance": 316.0313465413517
+      }
+    ],
+    "education": [
+      {
+        "type": "school",
+        "name": "Colegio Publico Hermanos Argensola",
+        "lat": 41.6835766,
+        "lon": -0.8256796,
+        "distance": 326.24078543411656
+      }
+    ],
+    "health": [],
+    "leisure": [],
+    "culture": []
+  },
+  "37.4015,-5.9251,500": {
+    "transport": [],
+    "services": [
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Esther Lope",
+        "lat": 37.4015806,
+        "lon": -5.9262438,
+        "distance": 102.25981872420796
+      },
+      {
+        "type": "supermarket",
+        "name": "Mercadona",
+        "lat": 37.4004138,
+        "lon": -5.925213,
+        "distance": 125.27442107747369
+      },
+      {
+        "type": "supermarket",
+        "name": "Dia",
+        "lat": 37.4022714,
+        "lon": -5.9268237,
+        "distance": 173.80168996146347
+      },
+      {
+        "type": "supermarket",
+        "name": "APB Almacén de Precios Bajos",
+        "lat": 37.4007084,
+        "lon": -5.9270066,
+        "distance": 192.88838419329028
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Sin Fronteras",
+        "lat": 37.400313,
+        "lon": -5.9234862,
+        "distance": 196.21785944153964
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Aleste",
+        "lat": 37.3997078,
+        "lon": -5.9272279,
+        "distance": 277.62032165372557
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Trinidad Cirera Guiraum",
+        "lat": 37.4029082,
+        "lon": -5.9222685,
+        "distance": 292.03846722734323
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Infante Rodriguez",
+        "lat": 37.3981523,
+        "lon": -5.9245859,
+        "distance": 378.8502919685535
+      },
+      {
+        "type": "supermarket",
+        "name": "Cash Fresh",
+        "lat": 37.4021436,
+        "lon": -5.9206454,
+        "distance": 398.15678471737493
+      },
+      {
+        "type": "pharmacy",
+        "name": "Farmacia Palacio de Congresos",
+        "lat": 37.4028792,
+        "lon": -5.9298274,
+        "distance": 444.5285213067994
+      }
+    ],
+    "education": [],
+    "health": [
+      {
+        "type": "clinic",
+        "name": "Centro Médico Quirón Sevilla Este",
+        "lat": 37.4000639,
+        "lon": -5.9249531,
+        "distance": 164.1200148080178
+      },
+      {
+        "type": "clinic",
+        "name": "Viamed",
+        "lat": 37.3996306,
+        "lon": -5.9271735,
+        "distance": 280.78973350060716
+      },
+      {
+        "type": "clinic",
+        "name": "Luxia",
+        "lat": 37.4010437,
+        "lon": -5.9218475,
+        "distance": 291.3882050374225
+      }
+    ],
+    "leisure": [
+      {
+        "type": "park",
+        "name": "Sin nombre",
+        "lat": 37.4030439,
+        "lon": -5.9269095,
+        "distance": 232.41253205974778
+      }
+    ],
+    "culture": []
   }
 }

@@ -8,8 +8,9 @@ from typing import List, Optional, Tuple
 import pandas as pd
 from tqdm import tqdm
 
-from src.embeddings_manager import EmbeddingsManager
-from src.geo_enrichment import GeoEnricher
+from ..core.embeddings_manager import EmbeddingsManager
+from .geo_enrichment import GeoEnricher
+from ..utils.geo_utils import normalize_geo_coordinates
 
 
 class GeoEmbeddingsGenerator:
@@ -91,7 +92,7 @@ class GeoEmbeddingsGenerator:
 
     def _normalize_geo_features(self, lat: Optional[float], lon: Optional[float]) -> List[float]:
         """
-        Normaliza coordenadas geográficas.
+        Normaliza coordenadas geográficas usando la función centralizada.
 
         Args:
             lat: Latitud
@@ -100,18 +101,7 @@ class GeoEmbeddingsGenerator:
         Returns:
             Vector de 2 features normalizadas [lat_norm, lon_norm]
         """
-        if lat is None or lon is None or pd.isna(lat) or pd.isna(lon):
-            return [0.0, 0.0]
-
-        # Normalizar latitud a [-1, 1] (España: ~36° a 43.5°)
-        # Centro: 40°, rango: ±4°
-        lat_norm = np.tanh((lat - 40.0) / 4.0)
-
-        # Normalizar longitud a [-1, 1] (España: ~-9° a 3°)
-        # Centro: -3°, rango: ±6°
-        lon_norm = np.tanh((lon + 3.0) / 6.0)
-
-        return [lat_norm, lon_norm]
+        return normalize_geo_coordinates(lat, lon, return_as_list=True)
 
     def generate_extended_text(self, row: pd.Series, poi_data_json: Optional[str] = None) -> str:
         """

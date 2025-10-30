@@ -109,7 +109,7 @@ class DataProcessor:
         for col in DataProcessor.CATEGORICAL_COLUMNS:
             if (col in row and
                 pd.notna(row[col]) and
-                str(row[col]) not in ['No especificado', 'nan', '', 'None']):
+                str(row[col]).lower() not in ['no especificado', 'nan', '', 'none', 'n/a', 'null']):
                 metadata[col] = str(row[col])
 
         # URL para identificación única

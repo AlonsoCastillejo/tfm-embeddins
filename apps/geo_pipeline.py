@@ -1,16 +1,15 @@
 """
-Script de ejemplo end-to-end para el pipeline de embeddings geográficos.
+Pipeline completo para generar y almacenar embeddings geográficos.
 
-Este script demuestra el flujo completo:
-1. Cargar subset de datos (100 propiedades)
-2. Enriquecer con geocoding y POIs (Overpass Turbo)
+Este script ejecuta el flujo completo:
+1. Cargar subset de datos de propiedades
+2. Enriquecer con geocoding y POIs (Overpass API)
 3. Generar embeddings extendidos (semántico + numérico + geo + POI)
 4. Almacenar en ChromaDB
-5. Realizar búsquedas con ranking geográfico
+5. Realizar búsquedas de prueba con ranking geográfico
 
 Uso:
-    python example_geo_pipeline.py [--sample-size 100] [--radius 500]
-    /Users/alonsoperez-olleros/mbit-ia/proyectos/tfm-embedding-02/.venv/bin/python /Users/alonsoperez-olleros/mbit-ia/proyectos/tfm-embedding-02/example_geo_pipeline.py --sample-size 100 --radius 500
+    python apps/geo_pipeline.py [--sample-size 100] [--radius 500]
 """
 
 import argparse
@@ -20,19 +19,24 @@ import pandas as pd
 import chromadb
 from tqdm import tqdm
 
+# Añadir directorio raíz al path para imports
+ROOT_DIR = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
 # Importar módulos del proyecto
-from src.config import Config
-from src.embeddings_manager import EmbeddingsManager
-from src.geo_enrichment import GeoEnricher
-from src.geo_embeddings import GeoEmbeddingsGenerator
-from src.geo_search_engine import GeoSearchEngine
-from src.database_manager import DatabaseManager
+from src.core.config import Config
+from src.core.embeddings_manager import EmbeddingsManager
+from src.geo.geo_enrichment import GeoEnricher
+from src.geo.geo_embeddings import GeoEmbeddingsGenerator
+from src.geo.geo_search_engine import GeoSearchEngine
+from src.core.database_manager import DatabaseManager
+from src.utils.city_normalizer import normalize_city_name
 
 # Constantes de configuración
 CHROMADB_PATH = Config.CHROMADB_PATH
 # Usar ruta absoluta desde el directorio del script
 SCRIPT_DIR = Path(__file__).parent
-DATA_FILE = SCRIPT_DIR / "data" / "pisos_final_capitales_2000.csv"
+DATA_FILE = ROOT_DIR / "data" / "pisos_final_capitales_2000.csv"
 
 
 def load_sample_data(file_path: str, sample_size: int = 100) -> pd.DataFrame:
@@ -214,10 +218,12 @@ def store_in_chromadb(
 
     # Crear colección con distancia COSENO (apropiada para embeddings semánticos)
     collection = client.create_collection(
-        name=collection_name,
-        metadata={"description": "Propiedades con embeddings geográficos extendidos",
-                  "hnsw:space": "cosine"}
-    )
+        name="pisos_geo",
+        metadata={
+            "description": "Propiedades con embeddings geográficos extendidos",
+            "hnsw:space": "l2"  # ✅ Cambiar de "cosine" a "l2"
+    }
+)
 
     print(f"\nInsertando {len(embeddings)} documentos...")
 
@@ -226,10 +232,14 @@ def store_in_chromadb(
     metadatas = []
 
     for idx, row in df.iterrows():
+        # Normalizar nombre de ciudad (València → Valencia, etc.)
+        city_raw = str(row.get('city_name') or row.get('localidad', ''))
+        city_normalized = normalize_city_name(city_raw) if city_raw else city_raw
+
         metadata = {
             'title': str(row.get('title') or row.get('titulo', '')),
             'location': str(row.get('location') or row.get('barrio', '')),
-            'city_name': str(row.get('city_name') or row.get('localidad', '')),
+            'city_name': city_normalized,  # Usar ciudad normalizada
             'price_raw': str(row.get('price_raw') or row.get('precio', '')),
             'rooms': str(row.get('rooms') or row.get('Habitaciones', '')),
             'bathrooms': str(row.get('bathrooms') or row.get('Baños', '')),

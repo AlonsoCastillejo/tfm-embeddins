@@ -1,17 +1,22 @@
 """
-Script interactivo para probar el sistema de búsqueda geográfica.
+Script de prueba para el sistema de búsqueda geográfica.
 
 Uso:
-    python test_geo_search.py
-
-O con queries predefinidas:
-    python test_geo_search.py --query "piso cerca de metro" --n-results 5
+    python scripts/test_search.py
+    python scripts/test_search.py --query "piso cerca de metro" --n-results 5
 """
 
 import argparse
+import sys
+from pathlib import Path
 import chromadb
-from src.embeddings_manager import EmbeddingsManager
-from src.geo_search_engine import GeoSearchEngine
+
+# Añadir directorio raíz al path para imports
+ROOT_DIR = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
+from src.core.embeddings_manager import EmbeddingsManager
+from src.geo.geo_search_engine import GeoSearchEngine
 
 
 def display_result(result: dict, index: int):
@@ -164,7 +169,7 @@ def interactive_search(collection, search_engine):
         print(f"\n🔎 Buscando '{query}' (peso geo: {geo_weight}, resultados: {n_results})...\n")
 
         # Realizar búsqueda
-        results = search_engine.search_with_geo_ranking(
+        results = search_engine.search(
             collection=collection,
             query=query,
             n_results=n_results,
@@ -216,7 +221,7 @@ def predefined_search(collection, search_engine, query, n_results, geo_weight, m
         print(f"Distancia máxima: {max_distance} km")
     print("="*80)
 
-    results = search_engine.search_with_geo_ranking(
+    results = search_engine.search(
         collection=collection,
         query=query,
         n_results=n_results,
@@ -295,7 +300,7 @@ def main():
     # Conectar a ChromaDB
     print("\n📦 Conectando a ChromaDB...")
     try:
-        from src.config import Config
+        from src.core.config import Config
         client = chromadb.PersistentClient(path=Config.CHROMADB_PATH)
         collection = client.get_collection(args.collection)
         print(f"✅ Colección '{args.collection}' cargada ({collection.count()} documentos)")
